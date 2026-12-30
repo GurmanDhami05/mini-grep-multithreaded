@@ -19,12 +19,6 @@ void parseCommand(int &argc, char *argv[], Command &command) {
     }
 }
 
-void printloop(Command &command) {
-    for (std::string file : command.filenames) {
-        std::cout << file << "\n";
-    }
-}
-
 void searchFile(const std::string &filename,
                 const std::string_view keyword,
                 std::mutex &ioMutex,

@@ -1,0 +1,7 @@
+
+2026-12-29 19:10:02 [INFO] Connected to primary PostgreSQL replica
+2026-12-29 19:10:06 [DEBUG] Executed query: SELECT * FROM orders WHERE status='PENDING'
+2026-12-29 19:10:11 [ERROR] Deadlock detected on table inventory_locks
+2026-12-29 19:10:18 [WARN] Replication lag reached 420ms
+2026-12-29 19:10:25 [ERROR] Connection pool exhausted: max 50 connections active
+2026-12-29 19:10:30 [INFO] Checkpoint sync completed in 18ms

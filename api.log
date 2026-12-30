@@ -1,0 +1,6 @@
+
+2026-12-29 19:10:03 [INFO] GET /api/v1/health 200 OK (2ms)
+2026-12-29 19:10:07 [WARN] Slow payload serialization on /api/v1/reports (1150ms)
+2026-12-29 19:10:12 [INFO] POST /api/v1/checkout 201 Created (45ms)
+2026-12-29 19:10:19 [ERROR] Upstream gateway returned 502 Bad Gateway
+2026-12-29 19:10:27 [DEBUG] Rate limiter bucket refilled for client_id=77

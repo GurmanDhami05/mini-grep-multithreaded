@@ -2,20 +2,22 @@
 #include <fstream>
 #include <iostream>
 #include <mutex>
+#include <queue>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 struct Command {
-    std::vector<std::string> filenames;
+    std::queue<std::string> filenames;
     std::string_view keyword = "";
 };
 
 void parseCommand(int &argc, char *argv[], Command &command) {
     command.keyword = argv[1];
     for (int i = 2; i < argc; ++i) {
-        command.filenames.push_back(argv[i]);
+        command.filenames.push(argv[i]);
     }
 }
 
@@ -45,6 +47,25 @@ void searchFile(const std::string &filename,
     totalMatches += count;
 }
 
+void workerLoop(std::queue<std::string> &filenames,
+                std::mutex &queueMutex,
+                const std::string_view keyword,
+                std::mutex &ioMutex,
+                std::atomic<size_t> &totalMatches) {
+    while (true) {
+        std::string currentFile;
+        {
+            std::lock_guard<std::mutex> lock(queueMutex);
+            if (filenames.empty()) {
+                break;
+            }
+            currentFile = std::move(filenames.front());
+            filenames.pop();
+        }
+        searchFile(currentFile, keyword, ioMutex, totalMatches);
+    }
+}
+
 int main(int argc, char *argv[]) {
     if (argc < 3) {
         std::cout << "file name or keyword not provided" << std::endl;
@@ -55,12 +76,14 @@ int main(int argc, char *argv[]) {
     parseCommand(argc, argv, command);
 
     std::mutex ioMutex;
+    std::mutex queueMutex;
     std::atomic<size_t> totalMatches{ 0 };
 
     std::vector<std::thread> workers;
-    for (auto &filename : command.filenames) {
-        workers.emplace_back(searchFile,
-                             filename,
+    for (int i = 0; i < 4; i++) {
+        workers.emplace_back(workerLoop,
+                             std::ref(command.filenames),
+                             std::ref(queueMutex),
                              command.keyword,
                              std::ref(ioMutex),
                              std::ref(totalMatches));

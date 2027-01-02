@@ -1,6 +1,0 @@
-2026-12-29 19:10:01 [INFO] Auth service initialized on port 8081
-2026-12-29 19:10:04 [ERROR] Invalid JWT signature from IP 10.0.4.22
-2026-12-29 19:10:09 [WARN] Multiple failed login attempts for user_id=901
-2026-12-29 19:10:15 [INFO] Token refreshed for session_id=ab882f
-2026-12-29 19:10:22 [ERROR] OAuth provider timeout after 5000ms
-

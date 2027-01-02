@@ -1,11 +1,15 @@
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <mutex>
 #include <queue>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -14,11 +18,6 @@ void searchFile(const std::string &filename,
                 const std::string_view keyword,
                 std::mutex &ioMutex,
                 std::atomic<size_t> &totalMatches);
-
-struct Command {
-    std::vector<std::string> filenames;
-    std::string_view keyword = "";
-};
 
 class ThreadPool {
   private:
@@ -76,13 +75,6 @@ class ThreadPool {
     }
 };
 
-void parseCommand(int &argc, char *argv[], Command &command) {
-    command.keyword = argv[1];
-    for (int i = 2; i < argc; ++i) {
-        command.filenames.push_back(argv[i]);
-    }
-}
-
 void searchFile(const std::string &filename,
                 const std::string_view keyword,
                 std::mutex &ioMutex,
@@ -100,7 +92,8 @@ void searchFile(const std::string &filename,
     while (std::getline(file, line)) {
         if (line.find(keyword) != std::string::npos) {
             std::lock_guard<std::mutex> lock(ioMutex);
-            std::cout << "[" << filename << ":" << ln << "]: " << line << "\n";
+            // std::cout << "[" << filename << ":" << ln << "]: " << line <<
+            // "\n";
             count++;
         }
         ln++;
@@ -115,18 +108,48 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    Command command;
-    parseCommand(argc, argv, command);
+    std::string_view keyword = argv[1];
 
     std::mutex ioMutex;
     std::atomic<size_t> totalMatches{ 0 };
 
+    const std::chrono::time_point start{ std::chrono::steady_clock::now() };
     {
-        ThreadPool pool(4, command.keyword, ioMutex, totalMatches);
-        for (auto &filename : command.filenames) {
-            pool.enqueue(filename);
+        ThreadPool pool(std::max(1u, std::thread::hardware_concurrency()),
+                        keyword,
+                        ioMutex,
+                        totalMatches);
+        std::error_code ec;
+        for (int i = 2; i < argc; ++i) {
+            if (!std::filesystem::exists(argv[i], ec)) {
+                std::lock_guard<std::mutex> lock(ioMutex);
+                std::cerr << "file: " << argv[i] << " does not exist\n";
+                continue;
+            }
+            if (std::filesystem::is_directory(argv[i], ec)) {
+                for (const std::filesystem::directory_entry &dir_entry :
+                     std::filesystem::recursive_directory_iterator(
+                         argv[i],
+                         std::filesystem::directory_options::
+                             skip_permission_denied,
+                         ec)) {
+                    if (dir_entry.is_regular_file(ec)) {
+                        pool.enqueue(dir_entry.path().string());
+                    }
+                }
+            }
+            if (std::filesystem::is_regular_file(argv[i], ec)) {
+                std::string path = std::filesystem::path(argv[i]).string();
+                pool.enqueue(path);
+            }
         }
     }
+
+    const std::chrono::time_point end{ std::chrono::steady_clock::now() };
+    const std::chrono::milliseconds duration =
+        std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
+    std::cout << "Execution Time: " << duration.count() << " milliseconds"
+              << std::endl;
 
     std::cout << "\n Total Matches: " << totalMatches << std::endl;
     return 0;
